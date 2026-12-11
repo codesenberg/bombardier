@@ -727,3 +727,46 @@ func testBombardierShouldSendCustomHostHeader(
 	b.disableOutput()
 	b.bombard()
 }
+
+func TestBombardierShouldSendCustomHostHeaderRegardlessOfCase(t *testing.T) {
+	testAllClients(t, testBombardierShouldSendCustomHostHeaderRegardlessOfCase)
+}
+
+func testBombardierShouldSendCustomHostHeaderRegardlessOfCase(
+	clientType clientTyp, t *testing.T,
+) {
+	host := "custom-host"
+	reqsWithHost := uint64(0)
+	s := httptest.NewServer(
+		http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			if r.Host == host {
+				atomic.AddUint64(&reqsWithHost, 1)
+			}
+		}),
+	)
+	defer s.Close()
+	numReqs := uint64(10)
+	headers := headersList([]header{
+		{"host", host},
+	})
+	b, e := newBombardier(config{
+		numConns:   1,
+		numReqs:    &numReqs,
+		url:        ParseURLOrPanic(s.URL),
+		headers:    &headers,
+		timeout:    defaultTimeout,
+		method:     "GET",
+		body:       "",
+		clientType: clientType,
+		format:     knownFormat("plain-text"),
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	b.disableOutput()
+	b.bombard()
+	if got := atomic.LoadUint64(&reqsWithHost); got != numReqs {
+		t.Errorf("expected %d requests with Host %q, got %d (2xx: %d, errors: %d)",
+			numReqs, host, got, b.req2xx, b.errors.sum())
+	}
+}
