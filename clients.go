@@ -118,6 +118,7 @@ type httpClient struct {
 	client *http.Client
 
 	headers http.Header
+	host    string
 	url     *url.URL
 	method  string
 
@@ -145,6 +146,12 @@ func newHTTPClient(opts *clientOpts) client {
 	c.client = cl
 
 	c.headers = headersToHTTPHeaders(opts.headers)
+	for _, h := range *opts.headers {
+		if strings.EqualFold(h.key, "Host") {
+			c.host = h.value
+			delete(c.headers, h.key)
+		}
+	}
 	c.method, c.body, c.bodProd = opts.method, opts.body, opts.bodProd
 	c.url = opts.requestURL
 
@@ -160,8 +167,8 @@ func (c *httpClient) do() (
 	req.Method = c.method
 	req.URL = c.url
 
-	if host := req.Header.Get("Host"); host != "" {
-		req.Host = host
+	if c.host != "" {
+		req.Host = c.host
 	}
 
 	if c.body != nil {
